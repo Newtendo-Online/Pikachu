@@ -7,7 +7,6 @@
 
 static const float PI_F = 3.14159265358979f;
 
-static float frand(float a, float b) { return a + (b - a) * (rand() / (float)RAND_MAX); }
 
 bool UI::init() {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) < 0) return false;
@@ -40,11 +39,6 @@ bool UI::init() {
         SDL_FreeSurface(s);
     }
 
-    srand((unsigned)SDL_GetTicks());
-    stars_.resize(70);
-    for (auto& st : stars_) respawnStar(st, true);
-
-    last_ = SDL_GetTicks();
     return true;
 }
 
@@ -62,111 +56,24 @@ void UI::shutdown() {
 }
 
 void UI::begin() {
-    Uint32 now = SDL_GetTicks();
-    float dt = (now - last_) / 1000.f;
-    last_ = now;
-    if (dt > 0.1f) dt = 0.1f;
-    time_ += dt;
-
-    updateStars(dt);
-
-    SDL_SetRenderDrawColor(ren_, 0, 0, 0, 255);
+    SDL_SetRenderDrawColor(ren_, 20, 25, 35, 255);
     SDL_RenderClear(ren_);
     drawBackground();
-    drawStars();
 }
-
 void UI::end() { SDL_RenderPresent(ren_); }
 
 void UI::drawBackground() {
-    SDL_Color tl{ 70,  20, 140, 255};
-    SDL_Color tr{122,  44, 190, 255};
-    SDL_Color bl{205,  60, 170, 255};
-    SDL_Color br{255, 105, 180, 255};
+    SDL_Color top{20, 25, 35, 255};
 
-    SDL_Vertex v[4];
-    v[0].position = {0.f,        0.f};        v[0].color = tl;
-    v[1].position = {(float)W,   0.f};        v[1].color = tr;
-    v[2].position = {0.f,        (float)H};   v[2].color = bl;
-    v[3].position = {(float)W,   (float)H};   v[3].color = br;
-    for (auto& vv : v) vv.tex_coord = {0.f, 0.f};
-
-    const int idx[6] = {0, 1, 2, 1, 3, 2};
-    SDL_RenderGeometry(ren_, nullptr, v, 4, idx, 6);
+    SDL_Vertex v[4]{};
+    v[0].position = {0.f, 0.f};       v[0].color = top;
+    v[1].position = {(float)W, 0.f}; v[1].color = {34, 26, 51, 255};
+    v[2].position = {0.f, (float)H}; v[2].color = {28, 38, 51, 255};
+    v[3].position = {(float)W, (float)H}; v[3].color = {39, 31, 57, 255};
+    const int indices[] = {0, 1, 2, 1, 3, 2};
+    SDL_RenderGeometry(ren_, nullptr, v, 4, indices, 6);
 }
 
-void UI::respawnStar(Star& s, bool initial) {
-    s.depth    = frand(0.f, 1.f);
-    s.size     = 5.f + s.depth * 17.f;
-    s.speed    = 35.f + s.depth * 110.f;
-    s.rot      = frand(0.f, 2.f * PI_F);
-    s.rotSpeed = frand(-0.8f, 0.8f);
-    s.phase    = frand(0.f, 6.28f);
-
-    if (initial) {
-        s.x = frand(-40.f, W + 40.f);
-        s.y = frand(-40.f, H + 40.f);
-    } else if (rand() % 2) {
-        s.x = frand(0.f, W + 300.f);
-        s.y = -s.size * 2.f;
-    } else {
-        s.x = W + s.size * 2.f;
-        s.y = frand(-60.f, H * 0.7f);
-    }
-}
-
-void UI::updateStars(float dt) {
-    for (auto& s : stars_) {
-        s.x -= s.speed * 0.60f * dt;
-        s.y += s.speed * dt;
-        s.rot += s.rotSpeed * dt;
-        if (s.y > H + 50.f || s.x < -50.f) respawnStar(s, false);
-    }
-}
-
-void UI::drawStarShape(float cx, float cy, float R, float rot,
-                       SDL_Color center, SDL_Color tip, SDL_Color inner) {
-    const float r = R * 0.45f;
-    SDL_FPoint pts[10];
-    SDL_Color  cols[10];
-    for (int i = 0; i < 10; i++) {
-        float ang = rot + i * PI_F / 5.f - PI_F / 2.f;
-        float rad = (i % 2 == 0) ? R : r;
-        pts[i]  = {cx + cosf(ang) * rad, cy + sinf(ang) * rad};
-        cols[i] = (i % 2 == 0) ? tip : inner;
-    }
-    SDL_Vertex v[30];
-    for (int i = 0; i < 10; i++) {
-        v[i * 3 + 0].position = {cx, cy};
-        v[i * 3 + 0].color    = center;
-        v[i * 3 + 1].position = pts[i];
-        v[i * 3 + 1].color    = cols[i];
-        v[i * 3 + 2].position = pts[(i + 1) % 10];
-        v[i * 3 + 2].color    = cols[(i + 1) % 10];
-    }
-    for (auto& vv : v) vv.tex_coord = {0.f, 0.f};
-    SDL_RenderGeometry(ren_, nullptr, v, 30, nullptr, 0);
-}
-
-void UI::drawStars() {
-    for (auto& s : stars_) {
-        float tw = 0.75f + 0.25f * sinf(time_ * 2.f + s.phase);
-        float al = (0.28f + 0.55f * s.depth) * tw;
-        Uint8 a  = (Uint8)(255.f * al);
-        float t  = std::min(1.f, std::max(0.f, s.y / (float)H));
-
-        SDL_Color tip   = lerpColor({255, 170, 225, a}, {175, 120, 255, a}, t);
-        SDL_Color inner = lerpColor({255, 120, 200, a}, {130,  80, 230, a}, t);
-        SDL_Color cen   = {255, 245, 255, a};
-
-        SDL_Color gt = tip;   gt.a = a / 4;
-        SDL_Color gi = inner; gi.a = a / 6;
-        SDL_Color gc = cen;   gc.a = a / 3;
-        drawStarShape(s.x, s.y, s.size * 1.8f, s.rot, gc, gt, gi);
-
-        drawStarShape(s.x, s.y, s.size, s.rot, cen, tip, inner);
-    }
-}
 
 UI::TextTex* UI::getText(const std::string& s, FontSize f) {
     std::string key = std::to_string((int)f) + "|" + s;
@@ -262,11 +169,11 @@ void UI::drawRoundedRect(float x, float y, float w, float h, float r,
 void UI::drawProgressBar(float x, float y, float w, float h, float frac) {
     frac = std::min(1.f, std::max(0.f, frac));
     drawRoundedRect(x - 3, y - 3, w + 6, h + 6, (h + 6) / 2, {255, 255, 255, 70}, {255, 255, 255, 70});
-    drawRoundedRect(x, y, w, h, h / 2, {20, 5, 50, 190}, {40, 10, 80, 190});
+    drawRoundedRect(x, y, w, h, h / 2, {29, 36, 49, 255}, {29, 36, 49, 255});
     if (frac > 0.f) {
         float fw = std::max(h, w * frac);
-        drawRoundedRect(x, y, fw, h, h / 2, {255, 150, 220, 255}, {190, 110, 255, 255});
-        drawRoundedRect(x + 3, y + 2, fw - 6, h * 0.4f, h * 0.2f, {255, 255, 255, 110}, {255, 255, 255, 0});
+        drawRoundedRect(x, y, fw, h, h / 2, {245, 196, 74, 255}, {245, 196, 74, 255});
+
     }
 }
 

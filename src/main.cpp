@@ -87,26 +87,26 @@ static void getLocalTime(tm& out) {
 }
 
 static void drawHeader(UI& ui, const Lang& lang) {
-    tm t;
+    tm t{};
     getLocalTime(t);
-
-    char hhmmss[16];
-    snprintf(hhmmss, sizeof(hhmmss), "%02d:%02d:%02d", t.tm_hour, t.tm_min, t.tm_sec);
-
+    char clock[16];
+    snprintf(clock, sizeof(clock), "%02d:%02d", t.tm_hour, t.tm_min);
     std::string date = lang.t("date_format");
     date = replaceAll(date, "{wd}", lang.item("days", t.tm_wday));
-    date = replaceAll(date, "{d}",  std::to_string(t.tm_mday));
-    date = replaceAll(date, "{m}",  lang.item("months", t.tm_mon));
-    date = replaceAll(date, "{y}",  std::to_string(t.tm_year + 1900));
+    date = replaceAll(date, "{d}", std::to_string(t.tm_mday));
+    date = replaceAll(date, "{m}", lang.item("months", t.tm_mon));
+    date = replaceAll(date, "{y}", std::to_string(t.tm_year + 1900));
 
-    ui.drawText(hhmmss, FontSize::L, UI::W / 2, 14, WHITE, Align::Center);
-    ui.drawText(date,   FontSize::S, UI::W / 2, 66, {255, 255, 255, 225}, Align::Center);
-
-    ui.drawText(std::string("v") + APP_VERSION, FontSize::S, 28, 22, {255, 255, 255, 190});
-    std::string code = lang.code();
-    for (auto& ch : code) ch = (char)toupper(ch);
-    ui.drawText(code, FontSize::S, UI::W - 28, 22, {255, 255, 255, 190}, Align::Right);
+    ui.drawText("Pikachu", FontSize::L, 72, 32, WHITE, Align::Left, false);
+    ui.drawText(std::string("v") + APP_VERSION, FontSize::S, 73, 91,
+                {153, 165, 185, 255}, Align::Left, false);
+    ui.drawText(clock, FontSize::M, UI::W - 72, 34, WHITE, Align::Right, false);
+    ui.drawText(date, FontSize::S, UI::W - 72, 76,
+                {153, 165, 185, 255}, Align::Right, false);
+    ui.drawRoundedRect(72, 132, UI::W - 144, 1, 0,
+                       {53, 62, 78, 255}, {53, 62, 78, 255});
 }
+
 
 static void drawStatus(UI& ui, const Lang& lang, const std::string& msg) {
     ui.begin();
@@ -121,11 +121,11 @@ static void drawUpdateScreen(UI& ui, const Lang& lang, const UpdateInfo& info, d
 
     const float px = 190, py = 190, pw = 900, ph = 330;
     ui.drawRoundedRect(px, py + 8, pw, ph, 36, {0, 0, 0, 60}, {0, 0, 0, 60});
-    ui.drawRoundedRect(px, py, pw, ph, 36, {30, 8, 70, 215}, {70, 20, 110, 215});
+    ui.drawRoundedRect(px, py, pw, ph, 36, {29, 36, 49, 255}, {29, 36, 49, 255});
 
     ui.drawText(lang.t("update_title"), FontSize::L, UI::W / 2, (int)py + 28, WHITE, Align::Center);
     ui.drawText(lang.t("installed") + " v" + APP_VERSION + "   ->   v" + info.latest,
-                FontSize::M, UI::W / 2, (int)py + 96, {255, 190, 235, 255}, Align::Center);
+                FontSize::M, UI::W / 2, (int)py + 96, {245, 196, 74, 255}, Align::Center);
 
     float frac = total > 0 ? (float)(now / total) : 0.f;
     ui.drawProgressBar(px + 60, py + 170, pw - 120, 34, frac);
@@ -143,34 +143,23 @@ static void drawUpdateScreen(UI& ui, const Lang& lang, const UpdateInfo& info, d
 }
 
 struct Rect { float x, y, w, h; };
-
 static const Rect BTN[2] = {
-    {110.f, 320.f, 500.f, 230.f},   // Nintendo Online
-    {670.f, 320.f, 500.f, 230.f},   // Newtendo Online
+    {72.f, 300.f, 552.f, 210.f},
+    {656.f, 300.f, 552.f, 210.f}
 };
 
-static void drawButton(UI& ui, const Rect& r, bool sel, float pulse,
-                       SDL_Color top, SDL_Color bot,
-                       const std::string& title, const std::string& sub) {
-    float sc = sel ? 1.f + 0.035f * pulse : 1.f;
-    float w = r.w * sc, h = r.h * sc;
-    float x = r.x + (r.w - w) / 2, y = r.y + (r.h - h) / 2;
-    float cx = x + w / 2;
-
-    if (sel) {
-        for (int i = 4; i >= 1; i--)
-            ui.drawRoundedRect(x - i * 8, y - i * 8, w + i * 16, h + i * 16, 38 + i * 8,
-                               {255, 255, 255, 18}, {255, 255, 255, 18});
-        ui.drawRoundedRect(x - 4, y - 4, w + 8, h + 8, 42, {255, 255, 255, 255}, {255, 255, 255, 255});
-    }
-    ui.drawRoundedRect(x, y + 10, w, h, 38, {0, 0, 0, 70}, {0, 0, 0, 70}); // shadow
-    ui.drawRoundedRect(x, y, w, h, 38, top, bot); // body
-    ui.drawRoundedRect(x + 8, y + 8, w - 16, h * 0.45f, 30,
-                       {255, 255, 255, 70}, {255, 255, 255, 4}); // highlight
-
-    ui.drawText(title, FontSize::L, (int)cx, (int)(y + h * 0.28f), WHITE, Align::Center);
-    ui.drawText(sub, FontSize::M, (int)cx, (int)(y + h * 0.60f), {255, 255, 255, 220}, Align::Center);
+static void drawButton(UI& ui, const Rect& r, bool selected,
+                       const std::string& title, const std::string& sub, SDL_Color accent) {
+    SDL_Color border = selected ? accent : SDL_Color{52, 63, 81, 255};
+    ui.drawRoundedRect(r.x, r.y, r.w, r.h, 16, border, border);
+    SDL_Color fill = lerpColor({29, 36, 49, 255}, accent, selected ? 0.19f : 0.09f);
+    ui.drawRoundedRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4, 14, fill, fill);
+    ui.drawRoundedRect(r.x + 28, r.y + 20, 42, 4, 2, accent, accent);
+    ui.drawText(title, FontSize::L, (int)r.x + 28, (int)r.y + 48, WHITE, Align::Left, false);
+    ui.drawText(sub, FontSize::M, (int)r.x + 28, (int)r.y + 112,
+                {168, 180, 198, 255}, Align::Left, false);
 }
+
 
 int main(int argc, char** argv) {
     std::string selfPath = (argc > 0 && argv && argv[0]) ? argv[0] : FALLBACK_NRO_PATH;
@@ -258,28 +247,19 @@ int main(int argc, char** argv) {
         if (down & (HidNpadButton_Right | HidNpadButton_StickLRight)) sel = 1;
         if (down & HidNpadButton_A) activate(sel);
 
-        float pulse = 0.5f + 0.5f * sinf(SDL_GetTicks() / 280.f);
-
         ui.begin();
         drawHeader(ui, lang);
-
-        ui.drawLogo(UI::W / 2, 118, 120, "Pikachu");
-        ui.drawText(lang.t("subtitle"), FontSize::M, UI::W / 2, 250, {255, 255, 255, 230}, Align::Center);
-
-        drawButton(ui, BTN[0], sel == 0, pulse,
-                   {255, 85, 120, 255}, {205, 35, 110, 255},
-                   "Nintendo Online", lang.t("nintendo_sub"));
-        drawButton(ui, BTN[1], sel == 1, pulse,
-                   {150, 95, 255, 255}, {85, 45, 205, 255},
-                   "Newtendo Online", lang.t("newtendo_sub"));
+        ui.drawText(lang.t("subtitle"), FontSize::L, 72, 186, WHITE, Align::Left, false);
+        drawButton(ui, BTN[0], sel == 0, "Nintendo Online", lang.t("nintendo_sub"), {255, 116, 113, 255});
+        drawButton(ui, BTN[1], sel == 1, "Newtendo Online", lang.t("newtendo_sub"), {168, 139, 255, 255});
 
         if (SDL_GetTicks() < toastUntil) {
-            int tw = ui.textWidth(toast, FontSize::M) + 70;
-            ui.drawRoundedRect((UI::W - tw) / 2.f, 598, (float)tw, 52, 26, {20, 5, 50, 215}, {50, 15, 90, 215});
-            ui.drawText(toast, FontSize::M, UI::W / 2, 604, WHITE, Align::Center, false);
+            ui.drawText(toast, FontSize::S, 72, 550, {245, 196, 74, 255}, Align::Left, false);
         }
-
-        ui.drawText(lang.t("hint"), FontSize::S, UI::W / 2, 672, {255, 255, 255, 215}, Align::Center);
+        ui.drawRoundedRect(72, 630, UI::W - 144, 1, 0,
+                           {53, 62, 78, 255}, {53, 62, 78, 255});
+        ui.drawText(lang.t("hint"), FontSize::S, 72, 650,
+                    {153, 165, 185, 255}, Align::Left, false);
         ui.end();
     }
 

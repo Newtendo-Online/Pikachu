@@ -40,20 +40,12 @@ public:
     void drawLogo(int cx, int y, int maxH, const std::string& fallbackTitle);
 
 private:
-    struct Star {
-        float x, y, size, speed, rot, rotSpeed, phase, depth;
-    };
     struct TextTex {
         SDL_Texture* tex;
         int w, h;
     };
 
-    void respawnStar(Star& s, bool initial);
-    void updateStars(float dt);
     void drawBackground();
-    void drawStars();
-    void drawStarShape(float cx, float cy, float R, float rot,
-                       SDL_Color center, SDL_Color tip, SDL_Color inner);
     TextTex* getText(const std::string& s, FontSize f);
 
     SDL_Window*   win_  = nullptr;
@@ -61,8 +53,8 @@ private:
     TTF_Font*     fonts_[4] = {nullptr, nullptr, nullptr, nullptr};
     SDL_Texture*  logo_ = nullptr;
     int           logoW_ = 0, logoH_ = 0;
-    std::vector<Star> stars_;
+
     std::map<std::string, TextTex> cache_;
-    Uint32 last_ = 0;
-    float  time_ = 0.f;
+
+
 };

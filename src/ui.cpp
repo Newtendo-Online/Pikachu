@@ -10,7 +10,7 @@ static const float PI_F = 3.14159265358979f;
 static float frand(float a, float b) { return a + (b - a) * (rand() / (float)RAND_MAX); }
 
 bool UI::init() {
-    if (SDL_Init(SDL_INIT_VIDEO) < 0) return false;
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) < 0) return false;
     if (TTF_Init() < 0) return false;
     IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
 

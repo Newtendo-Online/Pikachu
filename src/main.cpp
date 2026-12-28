@@ -1,6 +1,7 @@
 #include <switch.h>
 #include <curl/curl.h>
 #include <SDL2/SDL.h>
+#include <SDL2/SDL_mixer.h>
 
 #include <cmath>
 #include <cstdio>
@@ -11,8 +12,53 @@
 #include "lang.hpp"
 #include "ui.hpp"
 #include "updater.hpp"
+#include "network.hpp"
 
 static const SDL_Color WHITE{255, 255, 255, 255};
+static Mix_Music* gBackgroundMusic = nullptr;
+
+static bool startBackgroundMusic() {
+    int inited = Mix_Init(MIX_INIT_MP3);
+    if ((inited & MIX_INIT_MP3) == 0) {
+        return false;
+    }
+
+    if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048) != 0) {
+        Mix_Quit();
+        return false;
+    }
+
+    const char* candidates[] = {
+        "romfs:/music.mp3",
+        "romfs:/background.mp3",
+        "romfs:/audio/music.mp3",
+        "romfs:/audio/background.mp3"
+    };
+
+    for (const char* path : candidates) {
+        Mix_Music* music = Mix_LoadMUS(path);
+        if (music) {
+            gBackgroundMusic = music;
+            Mix_VolumeMusic(MIX_MAX_VOLUME / 3);
+            Mix_PlayMusic(gBackgroundMusic, -1);
+            return true;
+        }
+    }
+
+    Mix_CloseAudio();
+    Mix_Quit();
+    return false;
+}
+
+static void stopBackgroundMusic() {
+    if (gBackgroundMusic) {
+        Mix_HaltMusic();
+        Mix_FreeMusic(gBackgroundMusic);
+        gBackgroundMusic = nullptr;
+    }
+    Mix_CloseAudio();
+    Mix_Quit();
+}
 
 static std::string replaceAll(std::string s, const std::string& from, const std::string& to) {
     size_t pos = 0;
@@ -126,14 +172,6 @@ static void drawButton(UI& ui, const Rect& r, bool sel, float pulse,
     ui.drawText(sub, FontSize::M, (int)cx, (int)(y + h * 0.60f), {255, 255, 255, 220}, Align::Center);
 }
 
-static void launchService(int index) {
-    if (index == 0) {
-        // Nintendo Online
-    } else {
-        // Newtendo Online
-    }
-}
-
 int main(int argc, char** argv) {
     std::string selfPath = (argc > 0 && argv && argv[0]) ? argv[0] : FALLBACK_NRO_PATH;
 
@@ -153,6 +191,8 @@ int main(int argc, char** argv) {
         romfsExit();
         return 1;
     }
+
+    startBackgroundMusic();
 
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     PadState pad;
@@ -189,10 +229,9 @@ int main(int argc, char** argv) {
     Uint32 toastUntil = 0;
 
     auto activate = [&](int i) {
-        const char* name = (i == 0) ? "Nintendo Online" : "Newtendo Online";
-        toast = lang.t("connecting") + " " + name + "...";
-        toastUntil = SDL_GetTicks() + 2500;
-        launchService(i);
+        NetworkResult result = applyNetworkMode(i == 0 ? NetworkMode::Nintendo : NetworkMode::Newtendo);
+        toast = result.message;
+        toastUntil = SDL_GetTicks() + 6000;
     };
 
     bool running = !chainload;
@@ -244,6 +283,7 @@ int main(int argc, char** argv) {
         ui.end();
     }
 
+    stopBackgroundMusic();
     ui.shutdown();
     curl_global_cleanup();
     socketExit();

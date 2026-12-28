@@ -28,9 +28,13 @@ CXXFLAGS := $(CFLAGS) -fno-rtti -std=gnu++17
 ASFLAGS  := -g $(ARCH)
 LDFLAGS   = -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
-LIBS := -lSDL2_ttf -lSDL2_image -lharfbuzz -lcurl -lmbedtls -lmbedx509 -lmbedcrypto \
-        -lSDL2 -lfreetype -lpng -ljpeg -lwebp -lbz2 -lz \
-        -lEGL -lGLESv2 -lglapi -ldrm_nouveau -lnx -lm
+LIBS := -Wl,--start-group \
+        -lSDL2_ttf -lSDL2_image -lSDL2_mixer -lSDL2 \
+        -lmodplug -lopusfile -lopus -lvorbisidec -logg -lmpg123 \
+        -lharfbuzz -lfreetype -lpng -ljpeg -lwebp -lbz2 -lz \
+        -lcurl \
+        -lEGL -lGLESv2 -lglapi -ldrm_nouveau -lnx -lm \
+        -Wl,--end-group
 
 LIBDIRS := $(PORTLIBS) $(LIBNX)
 

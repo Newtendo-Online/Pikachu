@@ -8,3 +8,5 @@
 #endif
 
 #define FALLBACK_NRO_PATH "sdmc:/switch/Pikachu/Pikachu.nro"
+
+#define NEWTENDO_SERVER_IP "127.0.0.1"
